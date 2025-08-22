@@ -1,0 +1,139 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum ProductStatus {
+  AWAITING_ARGE
+  AWAITING_PACKAGING
+  READY_FOR_PUBLISH
+  COMPLETED
+}
+
+model Role {
+  id    Int    @id @default(autoincrement())
+  name  String @unique
+  users User[]
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  passwordHash String
+  isActive     Boolean  @default(true)
+  roleId       Int
+  role         Role     @relation(fields: [roleId], references: [id])
+  createdAt    DateTime @default(now())
+}
+
+model Category {
+  id       Int             @id @default(autoincrement())
+  name     String          @unique
+  parentId Int?
+  parent   Category?       @relation("CategoryToCategory", fields: [parentId], references: [id])
+  children Category[]      @relation("CategoryToCategory")
+  fields   CategoryField[]
+}
+
+enum FieldType {
+  STRING
+  NUMBER
+  BOOLEAN
+  ENUM
+  TEXT
+}
+
+model CategoryField {
+  id          Int       @id @default(autoincrement())
+  categoryId  Int
+  category    Category  @relation(fields: [categoryId], references: [id])
+  key         String
+  label       String
+  fieldType   FieldType
+  enumOptions Json?
+  isRequired  Boolean   @default(false)
+
+  @@unique([categoryId, key])
+}
+
+model Product {
+  id            Int           @id @default(autoincrement())
+  stokKodu      String        @unique
+  variantKodu   String?
+  pazar         String // "YURTICI" | "YURTDISI" (v1 metin)
+  urunAdi       String
+  ean           String?
+  marka         String?
+  anaKategoriId Int
+  altKategoriId Int?
+  aciklama      String?       @db.Text
+  
+  olcuDerinlik  Decimal? @db.Decimal(10,2)
+  olcuGenislik  Decimal? @db.Decimal(10,2)
+  olcuYukseklik  Decimal? @db.Decimal(10,2)
+
+  aktifMi       Boolean       @default(true)
+  status        ProductStatus @default(AWAITING_ARGE)
+
+  details   ProductDetail[]
+  packages  Package[]
+  images    ProductImage[]
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+}
+
+model ProductDetail {
+  id        Int     @id @default(autoincrement())
+  productId Int
+  product   Product @relation(fields: [productId], references: [id])
+  fieldKey  String
+  value     String  @db.Text
+
+  @@unique([productId, fieldKey])
+}
+
+model ProductImage {
+  id        Int      @id @default(autoincrement())
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productId Int
+  url       String
+  createdAt DateTime @default(now())
+
+  @@index([productId])
+}
+
+model Package {
+  id        Int     @id @default(autoincrement())
+  productId Int
+  product   Product @relation(fields: [productId], references: [id])
+  siraNo    Int
+  en        Decimal @db.Decimal(10,2)
+  boy       Decimal @db.Decimal(10,2)
+  yukseklik Decimal @db.Decimal(10,2)
+  kilo      Decimal @db.Decimal(10,2)
+
+  @@unique([productId, siraNo])
+}
+
+model Log {
+  id         Int      @id @default(autoincrement())
+  userId     Int?
+  action     String
+  entityType String
+  entityId   Int
+  from       String?
+  to         String?
+  meta       Json?
+  createdAt  DateTime @default(now())
+}
